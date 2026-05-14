@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <title>Chatify Ultra - Calls • Files • Location • Voice Typing • Camera</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+        background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+        color: white;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      .container {
+        max-width: 1000px;
+        margin: 16px auto;
+        height: calc(100vh - 32px);
+        background: rgba(15, 25, 35, 0.55);
+        backdrop-filter: blur(16px);
+        border-radius: 28px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        overflow: hidden;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .header {
+        background: rgba(0, 0, 0, 0.5);
+        padding: 16px 22px;
+        text-align: center;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        flex-shrink: 0;
+      }
+
+      .header h1 {
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: -0.3px;
+        background: linear-gradient(135deg, #fff, #ffb3c6);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      #user {
+        color: #ffd966;
+        font-weight: bold;
+        text-shadow: 0 0 4px rgba(0,0,0,0.3);
+      }
+
+      .chat-box {
+        flex: 1;
+        padding: 20px 22px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .message {
+        max-width: 78%;
+        padding: 10px 16px;
+        border-radius: 24px;
+        line-height: 1.45;
+        word-wrap: break-word;
+        animation: fadeIn 0.28s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      }
+
+      .message.other {
+        align-self: flex-start;
+        background: rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(2px);
+        border-bottom-left-radius: 6px;
+      }
+
+      .message.self {
+        align-self: flex-end;
+        background: linear-gradient(115deg, #e84393, #f39c12);
+        border-bottom-right-radius: 6px;
+      }
+
+      .username {
+        font-size: 12px;
+        font-weight: 500;
+        opacity: 0.75;
+        margin-bottom: 6px;
+        letter-spacing: 0.3px;
+      }
+
+      /* File & media styles */
+      .file-msg img {
+        max-width: 260px;
+        max-height: 200px;
+        border-radius: 18px;
+        margin-top: 6px;
+        display: block;
+        cursor: pointer;
+        border: 1px solid rgba(255,255,255,0.2);
+      }
+
+      .file-msg video {
+        max-width: 270px;
+        border-radius: 20px;
+        margin-top: 6px;
+        background: #000;
+      }
+
+      .file-msg audio {
+        margin-top: 8px;
+        width: 240px;
+        display: block;
+        border-radius: 40px;
+      }
+
+      .doc-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 6px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 18px;
+        padding: 10px 16px;
+        text-decoration: none;
+        color: white;
+        transition: all 0.2s;
+      }
+      .doc-card:hover {
+        background: rgba(255, 100, 100, 0.25);
+      }
+      .doc-card .doc-icon { font-size: 28px; }
+      .doc-card .doc-meta small { display: block; font-size: 11px; opacity: 0.7; }
+
+      /* Location card */
+      .location-card {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        background: rgba(0, 20, 40, 0.6);
+        border-radius: 20px;
+        padding: 10px 16px;
+        margin-top: 6px;
+        border-left: 3px solid #00e0ff;
+      }
+      .loc-icon { font-size: 34px; }
+      .loc-coords {
+        font-size: 13px;
+        font-family: monospace;
+        background: rgba(0,0,0,0.4);
+        padding: 4px 10px;
+        border-radius: 20px;
+      }
+      .map-links {
+        display: flex;
+        gap: 14px;
+        margin-top: 4px;
+      }
+      .map-link {
+        color: #7effe0;
+        text-decoration: none;
+        font-size: 12px;
+        background: rgba(0,0,0,0.3);
+        padding: 4px 12px;
+        border-radius: 30px;
+      }
+
+      /* Input area */
+      .input-area {
+        padding: 12px 20px 18px;
+        background: rgba(0, 0, 0, 0.4);
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .preview-strip {
+        display: none;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 6px 0;
+      }
+
+      .preview-item {
+        position: relative;
+        border-radius: 16px;
+        overflow: hidden;
+        background: rgba(0,0,0,0.4);
+        border: 1px solid rgba(255,255,255,0.2);
+      }
+      .preview-item img, .preview-item video {
+        width: 70px;
+        height: 70px;
+        object-fit: cover;
+      }
+      .prev-remove {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        background: rgba(0,0,0,0.8);
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        font-size: 12px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        color: white;
+      }
+
+      /* CAMERA PREVIEW */
+      .camera-preview {
+        display: none;
+        position: relative;
+        width: 70px;
+        height: 70px;
+        border-radius: 16px;
+        overflow: hidden;
+        background: rgba(0,0,0,0.4);
+        border: 2px solid rgba(255,255,255,0.3);
+      }
+      .camera-preview.active { display: block; }
+      #cameraPreview {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .camera-snap {
+        position: absolute;
+        bottom: 4px;
+        right: 4px;
+        background: #ff006e;
+        border: none;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        color: white;
+        font-size: 14px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .progress-wrap {
+        height: 4px;
+        background: rgba(255,255,255,0.2);
+        border-radius: 4px;
+        overflow: hidden;
+        display: none;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #ff006e, #ffb347);
+        transition: width 0.2s;
+      }
+
+      .input-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .btn-attach, .btn-location, .btn-call, .btn-voice, .btn-camera {
+        width: 48px;
+        height: 48px;
+        border-radius: 60px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255,255,255,0.25);
+        font-size: 22px;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+      }
+      .btn-camera { background: rgba(0, 150, 255, 0.3); }
+      .btn-camera.active { background: #3498db; box-shadow: 0 0 15px rgba(52, 152, 219, 0.6); }
+      .btn-call { font-size: 20px; }
+      .btn-voice { font-size: 22px; background: rgba(255, 100, 100, 0.3); }
+      .btn-voice.listening {
+        background: #e74c3c;
+        animation: pulse 1.2s infinite;
+        box-shadow: 0 0 10px #ff006e;
+      }
+      @keyframes pulse {
+        0% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.08); opacity: 0.9; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .btn-attach:hover, .btn-location:hover, .btn-call:hover, .btn-voice:hover, .btn-camera:hover {
+        background: #ff006e;
+        transform: scale(1.05);
+      }
+
+      input[type="text"] {
+        flex: 1;
+        padding: 14px 20px;
+        border: none;
+        border-radius: 60px;
+        background: rgba(255,255,255,0.12);
+        color: white;
+        font-size: 15px;
+        outline: none;
+      }
+      input[type="text"]:focus {
+        background: rgba(255,255,255,0.2);
+        box-shadow: 0 0 0 2px rgba(255,0,110,0.4);
+      }
+
+      .btn-send {
+        padding: 0 28px;
+        height: 48px;
+        background: #ff006e;
+        border: none;
+        border-radius: 60px;
+        font-weight: bold;
+        color: white;
+        cursor: pointer;
+      }
+      .btn-send:hover { background: #fb5607; }
+
+      input[type="file"] { display: none; }
+
+      /* Attach popup menu — WhatsApp style grid */
+      .attach-menu {
+        display: none;
+        position: absolute;
+        bottom: 64px;
+        left: 0;
+        background: #1e1e2e;
+        border: 1px solid rgba(255,255,255,0.10);
+        border-radius: 20px;
+        padding: 16px 12px 12px;
+        z-index: 999;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+        width: 220px;
+      }
+      .attach-menu.open { display: block; animation: popIn 0.18s ease; }
+      @keyframes popIn {
+        from { opacity:0; transform: translateY(12px) scale(0.94); }
+        to   { opacity:1; transform: translateY(0)    scale(1); }
+      }
+      .attach-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px 8px;
+      }
+      .attach-menu-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        color: #d0d0e0;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.2px;
+        user-select: none;
+      }
+      .attach-menu-item:hover .mi-icon { transform: scale(1.12); }
+      .attach-menu-item:hover span { color: #fff; }
+      .mi-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        transition: transform 0.15s;
+      }
+      .mi-doc     .mi-icon { background: linear-gradient(135deg,#7c3aed,#a855f7); }
+      .mi-audio   .mi-icon { background: linear-gradient(135deg,#f59e0b,#fbbf24); }
+      .mi-video   .mi-icon { background: linear-gradient(135deg,#ef4444,#f87171); }
+      .mi-image   .mi-icon { background: linear-gradient(135deg,#8b5cf6,#c084fc); }
+      .mi-contact .mi-icon { background: linear-gradient(135deg,#06b6d4,#22d3ee); }
+      .mi-file    .mi-icon { background: linear-gradient(135deg,#10b981,#34d399); }
+
+      /* Lightbox */
+      .lightbox {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.92);
+        z-index: 1100;
+        align-items: center;
+        justify-content: center;
+      }
+      .lightbox.open { display: flex; }
+      .lightbox img, .lightbox video { max-width: 90vw; max-height: 90vh; border-radius: 20px; }
+      .lb-close {
+        position: absolute;
+        top: 24px;
+        right: 32px;
+        font-size: 38px;
+        cursor: pointer;
+        color: white;
+      }
+
+      /* Call UI */
+      .call-notification {
+        position: fixed;
+        bottom: 100px;
+        right: 20px;
+        background: #1e1a2f;
+        backdrop-filter: blur(12px);
+        border-radius: 32px;
+        padding: 16px 20px;
+        border-left: 5px solid #ff006e;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+        z-index: 1200;
+        max-width: 320px;
+        display: none;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .call-notification .caller-name { font-weight: bold; color: #ffb347; }
+      .call-buttons { display: flex; gap: 12px; margin-top: 4px; }
+      .call-buttons button {
+        padding: 6px 16px;
+        border: none;
+        border-radius: 40px;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      .accept-audio { background: #2ecc71; color: white; }
+      .accept-video { background: #3498db; color: white; }
+      .reject-call { background: #e74c3c; color: white; }
+
+      .call-window {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        width: 320px;
+        background: #0b0b1a;
+        border-radius: 24px;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.2);
+        z-index: 1300;
+        display: none;
+        flex-direction: column;
+        box-shadow: 0 10px 30px black;
+      }
+      .call-window .video-container {
+        position: relative;
+        background: #000;
+        display: flex;
+        flex-direction: column;
+      }
+      .call-window video {
+        width: 100%;
+        background: #111;
+      }
+      #remoteVideo { height: 240px; object-fit: cover; }
+      #localVideo {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        width: 80px;
+        border-radius: 12px;
+        border: 2px solid white;
+      }
+      .call-controls {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        padding: 12px;
+        background: #000000aa;
+      }
+      .call-controls button {
+        background: #2c3e50;
+        border: none;
+        color: white;
+        padding: 8px 16px;
+        border-radius: 40px;
+        cursor: pointer;
+      }
+      .call-controls .end-call { background: #e74c3c; }
+
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .chat-box::-webkit-scrollbar { width: 5px; }
+      .chat-box::-webkit-scrollbar-thumb { background: #ff8c6e; border-radius: 10px; }
+      .voice-status {
+        font-size: 12px;
+        margin-left: 8px;
+        color: #ffb347;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>💬 Talkify Batch 69 C# DIAC.</h1>
+        <p> Hey <span id="user"></span>  </p>
+      </div>
+      <div class="chat-box" id="message"></div>
+      <div class="input-area">
+        <div class="preview-strip" id="previewStrip">
+          <div class="camera-preview" id="cameraPreviewContainer">
+            <video id="cameraPreview" autoplay playsinline muted></video>
+            <button class="camera-snap" id="cameraSnapBtn" title="Take photo">📸</button>
+          </div>
+        </div>
+        <div class="progress-wrap" id="progressWrap"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="input-row">
+          <div style="position:relative;">
+            <button class="btn-attach" id="attachBtn" title="Attach">📎</button>
+            <div class="attach-menu" id="attachMenu">
+              <div class="attach-grid">
+                <div class="attach-menu-item mi-doc" id="menuDoc">
+                  <div class="mi-icon">📄</div>
+                  <span>Document</span>
+                </div>
+                <div class="attach-menu-item mi-audio" id="menuAudio">
+                  <div class="mi-icon">🎵</div>
+                  <span>Audio</span>
+                </div>
+                <div class="attach-menu-item mi-video" id="menuVideo">
+                  <div class="mi-icon">🎬</div>
+                  <span>Video</span>
+                </div>
+                <div class="attach-menu-item mi-image" id="menuImage">
+                  <div class="mi-icon">🖼️</div>
+                  <span>Image</span>
+                </div>
+                <div class="attach-menu-item mi-contact" id="menuContact">
+                  <div class="mi-icon">👤</div>
+                  <span>Contact</span>
+                </div>
+                <div class="attach-menu-item mi-file" id="menuFile">
+                  <div class="mi-icon">📁</div>
+                  <span>File</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <input type="file" id="inputDoc"     accept=".pdf,.doc,.docx,.txt,.zip,.xls,.xlsx,.ppt,.pptx,.csv" multiple />
+          <input type="file" id="inputAudio"   accept="audio/*" multiple />
+          <input type="file" id="inputVideo"   accept="video/*" multiple />
+          <input type="file" id="inputImage"   accept="image/*" multiple />
+          <input type="file" id="inputContact" accept=".vcf,.vcard" multiple />
+          <input type="file" id="inputFile"    accept="*/*" multiple />
+          <button class="btn-camera" id="cameraBtn" title="Camera">📸</button>
+          <button class="btn-location" id="shareLocationBtn" title="Share location">🔎</button>
+          <button class="btn-call" id="audioCallBtn" title="Audio call">📞</button>
+          <button class="btn-call" id="videoCallBtn" title="Video call">🎥</button>
+          <button class="btn-voice" id="voiceBtn" title="Voice typing">🎙️</button>
+          <input type="text" id="m" placeholder="Type a message or click and speak..." autocomplete="off" />
+          <button class="btn-send" id="sendBtn">Send</button>
+        </div>
+        <div id="voiceStatus" class="voice-status"></div>
+      </div>
+    </div>
+
+    <!-- Call UI elements -->
+    <div id="incomingCall" class="call-notification">
+      <div>📞 Incoming call from <span id="callerNameSpan" class="caller-name"></span></div>
+      <div class="call-buttons">
+        <button id="acceptAudioBtn" class="accept-audio">🎤 Accept Audio</button>
+        <button id="acceptVideoBtn" class="accept-video">📹 Accept Video</button>
+        <button id="rejectCallBtn" class="reject-call">❌ Reject</button>
+      </div>
+    </div>
+
+    <div id="callWindow" class="call-window">
+      <div class="video-container">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <video id="localVideo" autoplay playsinline muted></video>
+      </div>
+      <div class="call-controls">
+        <button id="muteMicBtn">🔇 Mute</button>
+        <button id="endCallBtn" class="end-call">📞 End call</button>
+      </div>
+    </div>
+
+    <div class="lightbox" id="lightbox"><span class="lb-close" id="lbClose">✕</span><img id="lbImg" src="" /></div>
+
+    <script>
+    $(function () {
+      // ------------------------ CHAT & FILES ------------------------
+      const MAX_SIZE = 400 * 1024 * 1024;
+      let pendingFiles = [];
+      let userid = sessionStorage.getItem("userid");
+      if (!userid) {
+        alert("🔐 Please login first! Redirecting...");
+        window.location.replace("http://localhost:3000");
+        return;
+      }
+      $("#user").text(userid);
+      const socket = io();
+      socket.emit("join", userid);
+      socket.on("connect", () => console.log("✅ Socket connected"));
+
+      // ------------------------ FIXED CAMERA FUNCTIONALITY ------------------------
+      let cameraStream = null;
+      let cameraPreview = $("#cameraPreview")[0];
+      let cameraBtn = $("#cameraBtn");
+      let cameraPreviewContainer = $("#cameraPreviewContainer");
+
+      async function initCamera() {
+        try {
+          // Stop any existing stream first
+          if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+          }
+          
+          cameraStream = await navigator.mediaDevices.getUserMedia({ 
+            video: { width: 320, height: 240, facingMode: 'user' } 
+          });
+          cameraPreview.srcObject = cameraStream;
+          cameraPreviewContainer.addClass("active");
+          cameraBtn.addClass("active");
+          console.log("✅ Camera initialized");
+        } catch (err) {
+          console.error("Camera error:", err);
+          // Reset state on error
+          cameraStream = null;
+          cameraPreview.srcObject = null;
+          cameraPreviewContainer.removeClass("active");
+          cameraBtn.removeClass("active");
+        }
+      }
+
+      function stopCamera() {
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(track => track.stop());
+          cameraStream = null;
+        }
+        cameraPreview.srcObject = null;
+        cameraPreviewContainer.removeClass("active");
+        cameraBtn.removeClass("active");
+        console.log("✅ Camera stopped");
+      }
+
+      $("#cameraBtn").click(async () => {
+        if (!cameraPreviewContainer.hasClass("active")) {
+          // Camera is OFF - turn ON
+          await initCamera();
+        } else {
+          // Camera is ON - turn OFF
+          stopCamera();
+        }
+      });
+
+      $("#cameraSnapBtn").click(() => {
+        if (!cameraPreview.videoWidth || !cameraPreview.videoHeight) {
+          alert("📸 Camera not ready. Please wait...");
+          return;
+        }
+        
+        const canvas = document.createElement('canvas');
+        canvas.width = cameraPreview.videoWidth;
+        canvas.height = cameraPreview.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(cameraPreview, 0, 0);
+        
+        canvas.toBlob((blob) => {
+          const file = new File([blob], `photo_${Date.now()}.jpg`, { type: 'image/jpeg' });
+          pendingFiles.push(file);
+          addPreview(file);
+        }, 'image/jpeg', 0.9);
+      });
+
+      // ------------------------ FIXED SPEECH RECOGNITION ------------------------
+      let recognition = null;
+      let isListening = false;
+      const voiceBtn = $("#voiceBtn");
+      const voiceStatus = $("#voiceStatus");
+
+      function initSpeechRecognition() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || window.mozSpeechRecognition || window.oSpeechRecognition || window.msSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+          voiceStatus.text("❌ Speech not supported. Use Chrome/Edge.");
+          voiceBtn.prop("disabled", true).css("opacity", "0.5");
+          return null;
+        }
+
+        const recog = new SpeechRecognition();
+        recog.continuous = true;
+        recog.interimResults = true;
+        recog.lang = 'en-US';
+        recog.maxAlternatives = 1;
+        
+        recog.onstart = () => {
+          isListening = true;
+          voiceBtn.addClass("listening");
+          voiceStatus.text("🎙️ Listening... (click to stop)");
+        };
+
+        recog.onerror = (event) => {
+          console.error("Speech error:", event.error);
+          let msg = "🎙️ Error: ";
+          switch(event.error) {
+            case 'not-allowed': msg += "Microphone permission denied"; break;
+            case 'no-speech': msg += "No speech detected"; break;
+            case 'audio-capture': msg += "Microphone not working"; break;
+            case 'network': msg += "Network error"; break;
+            default: msg += event.error;
+          }
+          voiceStatus.text(msg);
+          stopListening();
+        };
+
+        recog.onend = () => {
+          if (isListening) {
+            setTimeout(() => {
+              if (isListening && recognition) {
+                try {
+                  recognition.start();
+                } catch(e) {
+                  stopListening();
+                }
+              }
+            }, 100);
+          } else {
+            stopListening();
+          }
+        };
+
+        recog.onresult = (event) => {
+          let finalTranscript = '';
+          let interimTranscript = '';
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += transcript;
+            } else {
+              interimTranscript += transcript;
+            }
+          }
+
+          if (finalTranscript) {
+            const currentText = $("#m").val();
+            const newText = currentText ? currentText + ' ' + finalTranscript : finalTranscript;
+            $("#m").val(newText).focus();
+            voiceStatus.text(`✅ Added: "${finalTranscript}"`);
+          } else if (interimTranscript) {
+            voiceStatus.text(`🎙️ "${interimTranscript}"`);
+          }
+        };
+
+        return recog;
+      }
+
+      function startListening() {
+        if (!recognition) {
+          recognition = initSpeechRecognition();
+          if (!recognition) return;
+        }
+        try {
+          recognition.start();
+        } catch (e) {
+          voiceStatus.text("⚠️ Click microphone icon for permission first");
+          console.error("Speech start error:", e);
+        }
+      }
+
+      function stopListening() {
+        if (recognition) {
+          try {
+            recognition.stop();
+          } catch(e) {}
+        }
+        isListening = false;
+        voiceBtn.removeClass("listening");
+        voiceStatus.text("");
+      }
+
+      voiceBtn.click(() => {
+        if (isListening) {
+          stopListening();
+        } else {
+          startListening();
+        }
+      });
+
+      // ------------------------ UTILITY FUNCTIONS ------------------------
+      function escapeHtml(str) { if (!str) return ""; return str.replace(/[&<>"]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[m])); }
+      function fmtSize(b) { if (b<1024) return b+" B"; if (b<1048576) return (b/1024).toFixed(1)+" KB"; return (b/1048576).toFixed(1)+" MB"; }
+      function fileIconByFile(f) { if (f.type.startsWith("image/")) return "🖼️"; if (f.type.startsWith("video/")) return "🎬"; if (f.type.startsWith("audio/")) return "🎵"; if (/\.pdf$/i.test(f.name)) return "📄"; return "📁"; }
+      
+      function buildFileHTML(fileData) {
+        const { name, type, data, size } = fileData;
+        const safe = escapeHtml(name);
+        if (type.startsWith("image/")) return `<div class="file-msg"><img src="${data}" onclick="openLightbox('${data}')"><small style="opacity:0.7">${safe} · ${fmtSize(size)}</small></div>`;
+        if (type.startsWith("video/")) return `<div class="file-msg"><video src="${data}" controls></video><small>${safe}</small></div>`;
+        if (type.startsWith("audio/")) return `<div class="file-msg"><audio src="${data}" controls></audio><div>${safe}</div></div>`;
+        return `<a class="doc-card" href="${data}" download="${safe}"><span class="doc-icon">${fileIconByFile({name,type})}</span><div class="doc-meta"><span>${safe}</span><small>${fmtSize(size)}</small></div><span class="dl-icon">⬇️</span></a>`;
+      }
+      
+      function buildLocationHTML(lat, lng) {
+        return `<div class="location-card"><div class="loc-icon">📍</div><div><span class="loc-coords">${lat.toFixed(6)}, ${lng.toFixed(6)}</span><div class="map-links"><a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}" target="_blank">🗺️ OSM</a><a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank">🌍 Google</a></div></div></div>`;
+      }
+      
+      function appendMsg(html, isSelf, sender) {
+        const nameHtml = !isSelf ? `<div class="username">${escapeHtml(sender)}</div>` : "";
+        $("#message").append(`<div class="message ${isSelf ? 'self' : 'other'}">${nameHtml}${html}</div>`);
+        $("#message").scrollTop($("#message")[0].scrollHeight);
+      }
+      
+      function addPreview(file) {
+        $("#previewStrip").show();
+        const $item = $(`<div class="preview-item" data-name="${escapeHtml(file.name)}"></div>`);
+        if (file.type.startsWith("image/") || file.type.startsWith("video/")) {
+          $item.append(`<img src="${URL.createObjectURL(file)}">`);
+        } else {
+          $item.append(`<div style="padding:20px;text-align:center"><span style="font-size:24px">${fileIconByFile(file)}</span></div>`);
+        }
+        $item.append(`<button class="prev-remove" title="Remove">✕</button>`);
+        $item.find(".prev-remove").click(() => { 
+          pendingFiles = pendingFiles.filter(f => f.name !== file.name); 
+          $item.remove(); 
+          if (!pendingFiles.length && !cameraPreviewContainer.hasClass("active")) $("#previewStrip").hide(); 
+        });
+        $("#previewStrip").append($item);
+      }
+      
+      // ------------------------ FILE HANDLING ------------------------
+      // Attach popup menu toggle
+      $("#attachBtn").click(function(e) {
+        e.stopPropagation();
+        $("#attachMenu").toggleClass("open");
+      });
+      // Close menu when clicking outside
+      $(document).on("click", function() {
+        $("#attachMenu").removeClass("open");
+      });
+      $("#attachMenu").on("click", function(e) { e.stopPropagation(); });
+
+      // Each menu item triggers its own file input
+      $("#menuDoc").click(function()     { $("#inputDoc").click();     $("#attachMenu").removeClass("open"); });
+      $("#menuAudio").click(function()   { $("#inputAudio").click();   $("#attachMenu").removeClass("open"); });
+      $("#menuVideo").click(function()   { $("#inputVideo").click();   $("#attachMenu").removeClass("open"); });
+      $("#menuImage").click(function()   { $("#inputImage").click();   $("#attachMenu").removeClass("open"); });
+      $("#menuContact").click(function() { $("#inputContact").click(); $("#attachMenu").removeClass("open"); });
+      $("#menuFile").click(function()    { $("#inputFile").click();    $("#attachMenu").removeClass("open"); });
+
+      // Shared handler for all file inputs
+      function handleFileInput() {
+        Array.from(this.files).forEach(f => {
+          if (f.size <= MAX_SIZE) {
+            pendingFiles.push(f);
+            addPreview(f);
+          } else alert(`"${f.name}" too large (${fmtSize(f.size)} > 400MB)`);
+        });
+        this.value = "";
+      }
+      $("#inputDoc, #inputAudio, #inputVideo, #inputImage, #inputContact, #inputFile").change(handleFileInput);
+      
+      $(".container").on("dragover", e => e.preventDefault())
+        .on("drop", e => { 
+          e.preventDefault(); 
+          Array.from(e.originalEvent.dataTransfer.files).forEach(f => { 
+            if (f.size <= MAX_SIZE) {
+              pendingFiles.push(f); 
+              addPreview(f); 
+            } else alert(`"${f.name}" exceeds 400MB`); 
+          }); 
+        });
+      
+      function fakeProgress(cb) { 
+        $("#progressWrap").show(); 
+        let pct=0; 
+        const iv=setInterval(()=>{ 
+          pct+=Math.random()*18+4; 
+          if(pct>=100){ 
+            clearInterval(iv); 
+            setTimeout(()=>{$("#progressWrap").hide();if(cb)cb();},200); 
+          } 
+          $("#progressFill").css("width",pct+"%"); 
+        },90); 
+      }
+      
+      function sendMessage() {
+        const txt = $("#m").val().trim();
+        const files = [...pendingFiles];
+        if (!txt && files.length === 0) return;
+        pendingFiles = [];
+        $("#previewStrip").empty().hide();
+        $("#m").val("");
+        stopCamera(); // STOP CAMERA ON SEND
+        stopListening();
+        
+        if (files.length === 0) {
+          socket.emit("chat message", { user: userid, text: txt });
+        } else {
+          fakeProgress(() => {
+            files.forEach(f => {
+              const reader = new FileReader();
+              reader.onload = e => {
+                socket.emit("chat message", {
+                  user: userid,
+                  text: txt || "",
+                  file: { name: f.name, type: f.type, size: f.size, data: e.target.result }
+                });
+              };
+              reader.readAsDataURL(f);
+            });
+          });
+        }
+      }
+      
+      $("#sendBtn").click(sendMessage);
+      $("#m").keypress(e => { if (e.which === 13) { sendMessage(); } });
+      
+      $("#shareLocationBtn").click(() => { 
+        if(navigator.geolocation) {
+          const caption = $("#m").val().trim();
+          navigator.geolocation.getCurrentPosition(p => {
+            socket.emit("chat message", { 
+              user: userid, 
+              text: caption, 
+              location: { lat: p.coords.latitude, lng: p.coords.longitude } 
+            });
+            $("#m").val("");
+            stopCamera(); // STOP CAMERA ON LOCATION SHARE
+          }, err => alert("📍 Location access denied"), { enableHighAccuracy: true });
+        } else alert("📍 Geolocation not supported");
+      });
+      
+      // ------------------------ SOCKET EVENTS ------------------------
+      socket.on("chat message", data => {
+        let html = "";
+        if (data.text && data.text.trim()) html += `<div>${escapeHtml(data.text)}</div>`;
+        if (data.location) html += buildLocationHTML(data.location.lat, data.location.lng);
+        if (data.file) html += buildFileHTML(data.file);
+        if (html) appendMsg(html, data.user === userid, data.user);
+      });
+      
+      window.openLightbox = src => { 
+        $("#lbImg").attr("src",src); 
+        $("#lightbox").addClass("open"); 
+      };
+      $("#lbClose, #lightbox").click(e => { 
+        if(e.target === this || e.target.id === "lbClose") $("#lightbox").removeClass("open"); 
+      });
+
+      // ------------------------ WEBRTC CALLS ------------------------
+      let peerConnection = null;
+      let localStream = null;
+      let callActive = false;
+      let currentCallTarget = null;
+
+      const servers = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
+
+      async function endCall() {
+        if (peerConnection) { peerConnection.close(); peerConnection = null; }
+        if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+        callActive = false; currentCallTarget = null;
+        $("#callWindow").hide();
+        $("#incomingCall").hide();
+        if (currentCallTarget) socket.emit("call-end", { target: currentCallTarget, from: userid });
+      }
+
+      async function createPeerConnection(targetUser) {
+        const pc = new RTCPeerConnection(servers);
+        if (localStream) localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+        pc.ontrack = event => { $("#remoteVideo").prop("srcObject", event.streams[0]); };
+        pc.onicecandidate = event => { if (event.candidate) socket.emit("call-ice", { target: targetUser, from: userid, candidate: event.candidate }); };
+        pc.oniceconnectionstatechange = () => { if (pc.iceConnectionState === "disconnected" || pc.iceConnectionState === "failed") endCall(); };
+        return pc;
+      }
+
+      async function startCall(targetUser, isVideo) {
+        if (callActive) { alert("Already in a call."); return; }
+        if (targetUser === userid) { alert("Cannot call yourself"); return; }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+          localStream = stream;
+          $("#localVideo").prop("srcObject", stream);
+          const pc = await createPeerConnection(targetUser);
+          peerConnection = pc;
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          socket.emit("call-offer", { target: targetUser, from: userid, offer: offer, isVideo: isVideo });
+          callActive = true; currentCallTarget = targetUser;
+          $("#callWindow").show();
+          if (!isVideo) $("#localVideo").hide(); else $("#localVideo").show();
+        } catch (err) { alert("Media error: " + err.message); endCall(); }
+      }
+
+      async function acceptCall(isVideoAccepted) {
+        const offerData = window.pendingCallOffer;
+        if (!offerData) return;
+        $("#incomingCall").hide();
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideoAccepted });
+          localStream = stream;
+          $("#localVideo").prop("srcObject", stream);
+          const pc = await createPeerConnection(offerData.from);
+          peerConnection = pc;
+          await pc.setRemoteDescription(new RTCSessionDescription(offerData.offer));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.emit("call-answer", { target: offerData.from, from: userid, answer: answer });
+          callActive = true; currentCallTarget = offerData.from;
+          $("#callWindow").show();
+          if (!isVideoAccepted) $("#localVideo").hide(); else $("#localVideo").show();
+          window.pendingCallOffer = null;
+        } catch (err) { alert("Accept failed: " + err.message); endCall(); }
+      }
+
+      socket.on("call-offer", async (data) => {
+        if (data.target !== userid) return;
+        if (callActive) { socket.emit("call-busy", { target: data.from, from: userid }); return; }
+        window.pendingCallOffer = data;
+        $("#callerNameSpan").text(data.from);
+        $("#incomingCall").show();
+      });
+      
+      socket.on("call-answer", async (data) => {
+        if (data.target !== userid || !peerConnection) return;
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+      });
+      
+      socket.on("call-ice", async (data) => {
+        if (data.target !== userid || !peerConnection) return;
+        if (data.candidate) await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+      });
+      
+      socket.on("call-end", (data) => { if (data.target === userid && callActive) endCall(); });
+      socket.on("call-busy", (data) => { if (data.target === userid && !callActive) alert(`${data.from} is on another call.`); });
+
+      $("#audioCallBtn").click(() => { 
+        const target = prompt("Enter username to call (audio):"); 
+        if(target) startCall(target, false); 
+      });
+      $("#videoCallBtn").click(() => { 
+        const target = prompt("Enter username to call (video):"); 
+        if(target) startCall(target, true); 
+      });
+      $("#acceptAudioBtn").click(() => acceptCall(false));
+      $("#acceptVideoBtn").click(() => acceptCall(true));
+      $("#rejectCallBtn").click(() => { 
+        $("#incomingCall").hide(); 
+        if(window.pendingCallOffer) {
+          socket.emit("call-end", { target: window.pendingCallOffer.from, from: userid }); 
+          window.pendingCallOffer=null; 
+        }
+      });
+      $("#endCallBtn").click(endCall);
+      
+      let micMuted = false;
+      $("#muteMicBtn").click(() => { 
+        if (localStream) { 
+          localStream.getAudioTracks().forEach(t => t.enabled = !t.enabled); 
+          micMuted = !micMuted; 
+          $("#muteMicBtn").text(micMuted ? "🎤 Unmute" : "🔇 Mute"); 
+        } 
+      });
+
+      // ------------------------ CLEANUP ------------------------
+      $(window).on('beforeunload', () => {
+        stopCamera();
+        stopListening();
+      });
+    });
+    </script>
+  </body>
+</html>
